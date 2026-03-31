@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TONIX 100-Trade Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #070101; font-family: 'Share Tech Mono', monospace; color: #ccc; padding: 24px 16px; }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: #0f0303; }
+  ::-webkit-scrollbar-thumb { background: #DD1111; border-radius: 3px; }
+  .scanlines {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 0;
+    background-image: repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0px, rgba(0,0,0,0.12) 1px, transparent 1px, transparent 3px);
+  }
+  .wrap { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; }
+  .header { text-align: center; margin-bottom: 24px; }
+  .header-tag { font-family: 'Orbitron', monospace; font-size: 10px; color: #DD1111; letter-spacing: 6px; margin-bottom: 6px; }
+  .header-title { font-family: 'Orbitron', monospace; font-size: 22px; font-weight: 900; color: #fff; letter-spacing: 3px; }
+  .header-sub { font-size: 9px; color: #333; margin-top: 5px; letter-spacing: 2px; }
+  .input-box {
+    background: #0d0202; border: 1px solid #2a0808; border-radius: 8px;
+    padding: 28px 22px; margin-bottom: 16px;
+    display: flex; align-items: center; justify-content: center; gap: 20px; flex-wrap: wrap;
+  }
+  .input-label { font-size: 10px; color: #DD1111; letter-spacing: 2px; margin-bottom: 10px; text-align: center; }
+  input[type=number] {
+    background: #070101; border: 1px solid #3a0a0a; color: #fff;
+    font-family: 'Orbitron', monospace; font-size: 20px;
+    padding: 12px 16px; border-radius: 4px; outline: none;
+    width: 180px; text-align: center; display: block;
+  }
+  input[type=number]:focus { border-color: #DD1111; box-shadow: 0 0 12px #DD111133; }
+  button {
+    background: #DD1111; border: none; color: #fff; cursor: pointer;
+    font-family: 'Orbitron', monospace; font-size: 13px; font-weight: 700;
+    padding: 16px 40px; border-radius: 4px; letter-spacing: 3px;
+    box-shadow: 0 0 28px #DD111199; margin-top: 28px;
+  }
+  button:hover { box-shadow: 0 0 40px #DD1111cc; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .card { background: #0d0202; border: 1px solid #1e0505; border-radius: 6px; padding: 12px 14px; }
+  .card-label { font-size: 8px; color: #444; letter-spacing: 2px; margin-bottom: 5px; }
+  .card-value { font-family: 'Orbitron', monospace; font-size: 13px; font-weight: 700; }
+  .table-wrap { background: #0d0202; border: 1px solid #2a0808; border-radius: 8px; overflow: hidden; }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  thead tr { background: #110303; border-bottom: 2px solid #DD1111; }
+  th { padding: 12px; text-align: right; color: #DD1111; font-family: 'Orbitron', monospace; font-size: 8px; letter-spacing: 1.5px; font-weight: 700; white-space: nowrap; }
+  td { padding: 8px 12px; text-align: right; }
+  .badge { font-family: 'Orbitron', monospace; font-size: 8px; font-weight: 700; padding: 2px 7px; border-radius: 3px; }
+  .footer { text-align: center; margin-top: 14px; font-size: 9px; color: #150303; letter-spacing: 2px; }
+  #results { display: none; }
+</style>
+</head>
+<body>
+<div class="scanlines"></div>
+<div class="wrap">
+  <div class="header">
+    <div class="header-tag">TONIX INTELLIGENCE</div>
+    <div class="header-title">100-TRADE SIMULATOR</div>
+    <div class="header-sub">XAUUSD · LIQUIDITY BREAKOUT EA · 52% WIN RATE · 1:2 RR · 1/15 RISK</div>
+  </div>
+  <div class="input-box">
+    <div>
+      <div class="input-label">STARTING BALANCE ($)</div>
+      <input type="number" id="balance" value="1500" min="1">
+    </div>
+    <button onclick="runSim()">▶ SIMULATE</button>
+  </div>
+  <div id="results">
+    <div class="cards" id="cards"></div>
+    <div class="table-wrap">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>TYPE</th><th>RESULT</th><th>LOTS</th>
+              <th>RISK ($)</th><th>P&L ($)</th><th>BALANCE ($)</th><th>DD%</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="footer" id="footer"></div>
+  </div>
+</div>
+<script>
+const MM = 15, WIN_RATE = 0.52, RR = 2.0, SL_PTS = 250;
+let runCount = 0;
+
+function fmt(n) { return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function fmtL(n) { return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:4}); }
+
+function simulate(startBalance) {
+  const trades = [];
+  let balance = startBalance, lastBaseRisk = balance / MM, isCompound = false;
+  let peak = startBalance, maxDD = 0, maxCW = 0, maxCL = 0, curW = 0, curL = 0;
+  for (let i = 1; i <= 100; i++) {
+    let risk, label;
+    if (isCompound) { risk = lastBaseRisk * 3; label = "×3"; }
+    else { risk = balance / MM; lastBaseRisk = risk; label = "BASE"; }
+    risk = Math.max(risk, 0.01);
+    const lots = risk / SL_PTS;
+    const isWin = Math.random() < WIN_RATE;
+    const pnl = isWin ? risk * RR : -risk;
+    const result = isWin ? "WIN" : "LOSS";
+    balance = Math.max(0, balance + pnl);
+    peak = Math.max(peak, balance);
+    const dd = peak > 0 ? ((peak - balance) / peak) * 100 : 0;
+    maxDD = Math.max(maxDD, dd);
+    if (isWin) { curW++; curL = 0; maxCW = Math.max(maxCW, curW); }
+    else { curL++; curW = 0; maxCL = Math.max(maxCL, curL); }
+    trades.push({ n: i, result, label, risk, lots, pnl, balance, dd });
+    if (isCompound) isCompound = false;
+    else if (isWin) isCompound = true;
+    if (balance <= 0) break;
+  }
+  const gp = trades.filter(t => t.pnl > 0).reduce((s,t) => s+t.pnl, 0);
+  const gl = Math.abs(trades.filter(t => t.pnl < 0).reduce((s,t) => s+t.pnl, 0));
+  return { trades, maxDD, maxCW, maxCL, pf: gl > 0 ? (gp/gl).toFixed(2) : "∞" };
+}
+
+function runSim() {
+  const startBalance = parseFloat(document.getElementById('balance').value) || 1500;
+  const r = simulate(startBalance);
+  const trades = r.trades;
+  runCount++;
+  const final = trades[trades.length-1].balance;
+  const totalPnl = final - startBalance;
+  const wins = trades.filter(t => t.result === "WIN").length;
+  const losses = trades.filter(t => t.result === "LOSS").length;
+  const peak = Math.max(...trades.map(t => t.balance));
+  const worst = Math.min(...trades.map(t => t.pnl));
+  const maxLots = Math.max(...trades.map(t => t.lots));
+  const pnlColor = totalPnl >= 0 ? "#00ff88" : "#ff4444";
+  const cards = [
+    { label: "FINAL BALANCE",  value: `$${fmt(final)}`,   color: pnlColor },
+    { label: "TOTAL P&L",      value: `${totalPnl>=0?"+":""}$${fmt(totalPnl)}`, color: pnlColor },
+    { label: "WIN / LOSS",     value: `${wins} / ${losses}`, color: "#fff" },
+    { label: "PROFIT FACTOR",  value: r.pf,               color: "#ffcc00" },
+    { label: "PEAK BALANCE",   value: `$${fmt(peak)}`,    color: "#ffcc00" },
+    { label: "WORST LOSS",     value: `$${fmt(worst)}`,   color: "#ff4444" },
+    { label: "MAX DRAWDOWN",   value: `${r.maxDD.toFixed(2)}%`, color: "#ff8844" },
+    { label: "MAX LOTS",       value: fmtL(maxLots),      color: "#ff8844" },
+    { label: "BEST STREAK",    value: `${r.maxCW} WINS`,  color: "#00ff88" },
+    { label: "WORST STREAK",   value: `${r.maxCL} LOSS`,  color: "#ff4444" },
+  ];
+  document.getElementById('cards').innerHTML = cards.map(c => `
+    <div class="card">
+      <div class="card-label">${c.label}</div>
+      <div class="card-value" style="color:${c.color}">${c.value}</div>
+    </div>`).join('');
+  document.getElementById('tbody').innerHTML = trades.map((t, idx) => {
+    const isC = t.label === "×3";
+    const bg = isC ? "#110202" : idx % 2 === 0 ? "#090101" : "#0d0202";
+    const typeBadge = isC
+      ? `<span class="badge" style="color:#DD1111;background:#DD111115;border:1px solid #DD111133">×3</span>`
+      : `<span class="badge" style="color:#333;background:transparent;border:1px solid transparent">BASE</span>`;
+    const resBadge = t.result === "WIN"
+      ? `<span class="badge" style="color:#00ff88;background:#00ff8811;border:1px solid #00ff8833">WIN</span>`
+      : `<span class="badge" style="color:#ff4444;background:#ff444411;border:1px solid #ff444433">LOSS</span>`;
+    const pnlColor = t.pnl >= 0 ? "#00ff88" : "#ff4444";
+    const ddColor = t.dd > 10 ? "#ff4444" : t.dd > 5 ? "#ff8844" : "#333";
+    return `<tr style="background:${bg};border-bottom:1px solid #140303">
+      <td style="color:#2a2a2a;font-family:'Orbitron',monospace;font-size:10px">${String(t.n).padStart(2,'0')}</td>
+      <td>${typeBadge}</td>
+      <td>${resBadge}</td>
+      <td style="color:#ff8844;font-family:'Orbitron',monospace;font-size:10px">${fmtL(t.lots)}</td>
+      <td style="color:#ffcc00;font-family:'Orbitron',monospace;font-size:10px">${fmt(t.risk)}</td>
+      <td style="color:${pnlColor};font-family:'Orbitron',monospace;font-size:10px">${t.pnl>=0?"+":""}${fmt(t.pnl)}</td>
+      <td style="color:#fff;font-family:'Orbitron',monospace;font-size:10px">${fmt(t.balance)}</td>
+      <td style="color:${ddColor};font-family:'Orbitron',monospace;font-size:10px">${t.dd.toFixed(1)}%</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('footer').textContent = `TONIX LIQUIDITY BREAKOUT EA · XAUUSD · RUN #${runCount}`;
+  document.getElementById('results').style.display = 'block';
+}
+</script>
+</body>
+</html>
